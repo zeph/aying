@@ -39,11 +39,13 @@ You can implement this in different ways depending on your lab. One straightforw
 ### 1) Terraform: provision the VM
 ```bash
 terraform -chdir=terraform init
-terraform -chdir=terraform apply -var "ssh_public_key=$(cat ~/.ssh/id_ed25519.pub)"
+terraform -chdir=terraform apply -var "ssh_public_key=$(cat ~/.ssh/id_rsa_gitea.pub)"
 ```
 Terraform prints outputs including:
-- `external_ip`
+- `vm_name` (used to query the VM)
 - `internal_ip`
+
+The external IP is obtained dynamically via `virsh domifaddr` when running Ansible (the inventory queries it automatically).
 
 ### 2) Ansible: configure + harden
 ```bash
