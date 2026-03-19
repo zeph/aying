@@ -65,11 +65,6 @@ resource "libvirt_cloudinit_disk" "cloudinit" {
 resource "libvirt_volume" "cloudinit_vol" {
   name = "${var.vm_name}-cloudinit.iso"
   pool = libvirt_pool.pool.name
-  target = {
-    format = {
-      type = "raw"
-    }
-  }
   create = {
     content = {
       url = libvirt_cloudinit_disk.cloudinit.path
