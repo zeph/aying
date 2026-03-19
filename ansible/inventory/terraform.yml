@@ -2,10 +2,10 @@
 all:
   hosts:
     ubuntu_vm:
-      ansible_host: "{{ lookup('pipe', 'virsh -q domifaddr $(terraform -chdir=terraform output -raw vm_name) --source agent | grep 52:54:00:aa:bb:01 | awk \"{print \\$4}\" | cut -d/ -f1') }}"
-      ansible_user: "{{ lookup('pipe', 'terraform -chdir=terraform output -raw ssh_username') }}"
+      ansible_host: "{{ lookup('pipe', 'cd ' + playbook_dir + '/../terraform && terraform output -raw vm_name | xargs -I {} virsh -q domifaddr {} --source agent | grep 52:54:00:aa:bb:01 | awk \"{print \\$4}\" | cut -d/ -f1') }}"
+      ansible_user: "{{ lookup('pipe', 'cd ' + playbook_dir + '/../terraform && terraform output -raw ssh_username') }}"
       ansible_ssh_common_args: "-o StrictHostKeyChecking=no"
   vars:
-    vm_external_ip: "{{ lookup('pipe', 'virsh -q domifaddr $(terraform -chdir=terraform output -raw vm_name) --source agent | grep 52:54:00:aa:bb:01 | awk \"{print \\$4}\" | cut -d/ -f1') }}"
-    vm_internal_ip: "{{ lookup('pipe', 'terraform -chdir=terraform output -raw internal_ip') }}"
+    vm_external_ip: "{{ lookup('pipe', 'cd ' + playbook_dir + '/../terraform && terraform output -raw vm_name | xargs -I {} virsh -q domifaddr {} --source agent | grep 52:54:00:aa:bb:01 | awk \"{print \\$4}\" | cut -d/ -f1') }}"
+    vm_internal_ip: "{{ lookup('pipe', 'cd ' + playbook_dir + '/../terraform && terraform output -raw internal_ip') }}"
     device_ip: "10.200.16.100"

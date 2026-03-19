@@ -6,7 +6,7 @@ resource "libvirt_pool" "pool" {
   name = "stakingfacilities"
   type = "dir"
   target = {
-    path = "/var/lib/libvirt/images/stakingfacilities"
+    path = "/var/lib/libvirt/images"
   }
 }
 
@@ -73,10 +73,11 @@ resource "libvirt_volume" "cloudinit_vol" {
 }
 
 resource "libvirt_domain" "vm" {
-  name   = var.vm_name
-  memory = 2048
-  vcpu   = 2
-  type   = "kvm"
+  name    = var.vm_name
+  memory  = 2048
+  vcpu    = 2
+  type    = "kvm"
+  running = true
 
   os = {
     type      = "hvm"
