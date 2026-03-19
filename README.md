@@ -31,8 +31,15 @@ You can implement this in different ways depending on your lab. One straightforw
 - KVM/libvirt installed and running
 - Terraform
 - Ansible
+- User in `libvirt` group (run: `sudo usermod -aG libvirt $USER` and reboot)
 - A working libvirt `default` network (NAT) OR adjust `terraform/variables.tf`
 - A host bridge named `br-vlan150` that carries VLAN 150
+
+**Note:** If you encounter permission errors with disk images, you may need to disable the security driver:
+```bash
+echo 'security_driver = "none"' | sudo tee -a /etc/libvirt/qemu.conf
+sudo systemctl restart libvirtd
+```
 
 ## How to run
 

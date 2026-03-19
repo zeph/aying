@@ -21,7 +21,7 @@
 .PHONY: all clean setup cache apply destroy configure test help
 
 UBUNTU_IMAGE_URL := https://cloud-images.ubuntu.com/jammy/current/jammy-server-cloudimg-amd64.img
-CACHE_DIR := $(HOME)/.cache/ubuntu-images
+CACHE_DIR := /tmp/ubuntu-images
 CACHED_IMAGE := $(CACHE_DIR)/jammy-server-cloudimg-amd64.img
 
 # Default target - full deployment from clean state

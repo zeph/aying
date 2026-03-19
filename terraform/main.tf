@@ -130,9 +130,6 @@ resource "libvirt_domain" "vm" {
             network = var.external_network_name
           }
         }
-        wait_for_ip = {
-          timeout = 300
-        }
       },
       {
         mac = {
