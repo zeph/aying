@@ -1,0 +1,14 @@
+version: 2
+ethernets:
+  ext:
+    match:
+      macaddress: "${external_mac}"
+    set-name: eth0
+    dhcp4: true
+  int:
+    match:
+      macaddress: "${internal_mac}"
+    set-name: eth1
+    dhcp4: false
+    addresses:
+      - ${internal_ip}/${internal_prefix}

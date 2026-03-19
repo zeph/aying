@@ -1,0 +1,159 @@
+---
+- name: Configure and harden Ubuntu VM
+  hosts: ubuntu_vm
+  become: true
+
+  tasks:
+    - name: Install packages
+      ansible.builtin.apt:
+        name:
+          - openssh-server
+          - nginx
+          - ufw
+          - fail2ban
+          - unattended-upgrades
+          - python3
+        state: present
+        update_cache: true
+
+    - name: Remove existing sshd ListenAddress entries
+      ansible.builtin.lineinfile:
+        path: /etc/ssh/sshd_config
+        regexp: '^ListenAddress\s+'
+        state: absent
+      notify: Restart ssh
+
+    - name: Configure sshd ListenAddress
+      ansible.builtin.lineinfile:
+        path: /etc/ssh/sshd_config
+        regexp: '^ListenAddress\s+'
+        line: "ListenAddress {{ vm_external_ip }}"
+        create: false
+        insertafter: '^#?Port\s+'
+      notify: Restart ssh
+
+    - name: Disable SSH password authentication
+      ansible.builtin.lineinfile:
+        path: /etc/ssh/sshd_config
+        regexp: '^PasswordAuthentication\s+'
+        line: 'PasswordAuthentication no'
+        create: false
+      notify: Restart ssh
+
+    - name: Disable root login
+      ansible.builtin.lineinfile:
+        path: /etc/ssh/sshd_config
+        regexp: '^PermitRootLogin\s+'
+        line: 'PermitRootLogin no'
+        create: false
+      notify: Restart ssh
+
+    - name: Configure nginx to listen on external IP only
+      ansible.builtin.replace:
+        path: /etc/nginx/sites-available/default
+        regexp: 'listen\s+80\s+default_server;'
+        replace: "listen {{ vm_external_ip }}:80 default_server;"
+      notify: Reload nginx
+
+    - name: Remove nginx default IPv6 listen
+      ansible.builtin.lineinfile:
+        path: /etc/nginx/sites-available/default
+        regexp: '^\s*listen\s+\[::\]:80\s+default_server;'
+        state: absent
+      notify: Reload nginx
+
+    - name: Ensure nginx is enabled and running
+      ansible.builtin.service:
+        name: nginx
+        state: started
+        enabled: true
+
+    - name: Create systemd unit for internal tcp/9000 service
+      ansible.builtin.copy:
+        dest: /etc/systemd/system/internal-9000.service
+        mode: "0644"
+        content: |
+          [Unit]
+          Description=Internal TCP 9000 service
+          After=network-online.target
+          Wants=network-online.target
+
+          [Service]
+          ExecStart=/usr/bin/python3 -m http.server 9000 --bind {{ vm_internal_ip }}
+          Restart=on-failure
+
+          [Install]
+          WantedBy=multi-user.target
+      notify: Restart internal-9000
+
+    - name: Enable and start internal 9000 service
+      ansible.builtin.systemd:
+        name: internal-9000.service
+        enabled: true
+        state: started
+        daemon_reload: true
+
+    - name: UFW default deny incoming
+      community.general.ufw:
+        direction: incoming
+        policy: deny
+
+    - name: UFW default allow outgoing
+      community.general.ufw:
+        direction: outgoing
+        policy: allow
+
+    - name: Allow SSH on external IP
+      community.general.ufw:
+        rule: allow
+        port: '22'
+        proto: tcp
+        to_ip: "{{ vm_external_ip }}"
+
+    - name: Allow HTTP on external IP
+      community.general.ufw:
+        rule: allow
+        port: '80'
+        proto: tcp
+        to_ip: "{{ vm_external_ip }}"
+
+    - name: Allow internal 9000 only from device
+      community.general.ufw:
+        rule: allow
+        proto: tcp
+        from_ip: "{{ device_ip }}"
+        to_ip: "{{ vm_internal_ip }}"
+        port: '9000'
+
+    - name: Enable UFW
+      community.general.ufw:
+        state: enabled
+
+    - name: Ensure unattended-upgrades enabled
+      ansible.builtin.service:
+        name: unattended-upgrades
+        state: started
+        enabled: true
+
+    - name: Ensure fail2ban enabled
+      ansible.builtin.service:
+        name: fail2ban
+        state: started
+        enabled: true
+
+  handlers:
+    - name: Restart ssh
+      ansible.builtin.service:
+        name: ssh
+        state: restarted
+
+    - name: Reload nginx
+      ansible.builtin.service:
+        name: nginx
+        state: reloaded
+
+    - name: Restart internal-9000
+      ansible.builtin.systemd:
+        name: internal-9000.service
+        state: restarted
+        daemon_reload: true
