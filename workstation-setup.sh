@@ -1,6 +1,5 @@
 #!/bin/bash
 # Workstation-specific setup for this machine
-# This file is NOT committed to the repository (.gitignore)
 # Run this once on your workstation before using make
 
 set -e
@@ -26,16 +25,6 @@ if ! groups | grep -q libvirt; then
     echo "⚠ You need to log out and back in for group membership to take effect"
 else
     echo "✓ User already in libvirt group"
-fi
-
-# 3. Create symlink from /var/lib/libvirt/images to /opt (if needed for space)
-if [ ! -L /var/lib/libvirt/images ]; then
-    sudo mkdir -p /opt/libvirt/images
-    sudo mv /var/lib/libvirt/images /var/lib/libvirt/images.bak 2>/dev/null || true
-    sudo ln -s /opt/libvirt/images /var/lib/libvirt/images
-    echo "✓ Created symlink to /opt/libvirt/images"
-else
-    echo "✓ Symlink to /opt already exists"
 fi
 
 echo ""

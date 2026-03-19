@@ -6,7 +6,7 @@ resource "libvirt_pool" "pool" {
   name = "stakingfacilities"
   type = "dir"
   target = {
-    path = "/var/lib/libvirt/images"
+    path = "/opt/libvirt/images"
   }
 }
 
