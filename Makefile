@@ -1,0 +1,108 @@
+# Makefile for Ubuntu VM deployment and hardening
+# 
+# Prerequisites:
+#   - KVM/libvirt installed and running
+#   - User in 'libvirt' group (run: sudo usermod -aG libvirt $USER && reboot)
+#   - Terraform installed
+#   - Ansible installed
+#   - SSH key at ~/.ssh/id_rsa_gitea.pub
+#
+# Usage:
+#   make          - Full deployment from clean state (clean + setup + apply)
+#   make clean    - Remove all Terraform state and libvirt resources
+#   make setup    - Set up libvirt environment (network + bridge)
+#   make cache    - Download and cache Ubuntu cloud image
+#   make apply    - Deploy VM with Terraform
+#   make configure - Configure VM with Ansible
+#   make test     - Full deployment + configuration
+#   make destroy  - Destroy VM but keep environment
+#   make help     - Show this help message
+
+.PHONY: all clean setup cache apply destroy configure test help
+
+UBUNTU_IMAGE_URL := https://cloud-images.ubuntu.com/jammy/current/jammy-server-cloudimg-amd64.img
+CACHE_DIR := $(HOME)/.cache/ubuntu-images
+CACHED_IMAGE := $(CACHE_DIR)/jammy-server-cloudimg-amd64.img
+
+# Default target - full deployment from clean state
+all: clean cache setup apply
+
+# Show help
+help:
+	@echo "Ubuntu VM Deployment Makefile"
+	@echo ""
+	@echo "Available targets:"
+	@echo "  make          - Full deployment from clean state"
+	@echo "  make clean    - Remove Terraform state and libvirt resources"
+	@echo "  make setup    - Set up libvirt environment"
+	@echo "  make cache    - Download and cache Ubuntu cloud image"
+	@echo "  make apply    - Deploy VM with Terraform"
+	@echo "  make configure - Configure VM with Ansible"
+	@echo "  make test     - Full deployment + configuration"
+	@echo "  make destroy  - Destroy VM but keep environment"
+	@echo "  make help     - Show this help"
+
+# Clean up all Terraform state and libvirt resources
+clean:
+	@echo "=== Cleaning up ==="
+	@rm -rf terraform/.terraform terraform/.terraform.lock.hcl terraform/terraform.tfstate*
+	@sudo virsh destroy stakingfacilities-ubuntu 2>/dev/null || true
+	@sudo virsh undefine stakingfacilities-ubuntu 2>/dev/null || true
+	@sudo virsh vol-delete --pool stakingfacilities stakingfacilities-ubuntu.qcow2 2>/dev/null || true
+	@sudo virsh vol-delete --pool stakingfacilities stakingfacilities-ubuntu-cloudinit.iso 2>/dev/null || true
+	@sudo virsh pool-destroy stakingfacilities 2>/dev/null || true
+	@sudo virsh pool-undefine stakingfacilities 2>/dev/null || true
+	@echo "Cleanup complete"
+
+# Download and cache Ubuntu cloud image
+cache:
+	@echo "=== Caching Ubuntu cloud image ==="
+	@mkdir -p $(CACHE_DIR)
+	@if [ ! -f $(CACHED_IMAGE) ]; then \
+		echo "Downloading Ubuntu cloud image..."; \
+		wget -O $(CACHED_IMAGE) $(UBUNTU_IMAGE_URL); \
+		echo "Image cached at $(CACHED_IMAGE)"; \
+	else \
+		echo "Image already cached at $(CACHED_IMAGE)"; \
+	fi
+
+# Set up libvirt environment (network and bridge)
+setup:
+	@echo "=== Setting up libvirt environment ==="
+	@sudo virsh net-start default 2>/dev/null || echo "Default network already started"
+	@sudo virsh net-autostart default 2>/dev/null || true
+	@sudo ip link add br-vlan150 type bridge 2>/dev/null || echo "Bridge already exists"
+	@sudo ip link set br-vlan150 up
+	@echo "Environment ready"
+
+# Deploy VM with Terraform
+apply: setup
+	@echo "=== Deploying VM ==="
+	@terraform -chdir=terraform init
+	@if [ -f $(CACHED_IMAGE) ]; then \
+		echo "Using cached image: $(CACHED_IMAGE)"; \
+		terraform -chdir=terraform apply \
+			-var "ssh_public_key=$$(cat ~/.ssh/id_rsa_gitea.pub)" \
+			-var "ubuntu_image_url=file://$(CACHED_IMAGE)" \
+			-auto-approve; \
+	else \
+		echo "No cached image found, downloading from URL"; \
+		terraform -chdir=terraform apply \
+			-var "ssh_public_key=$$(cat ~/.ssh/id_rsa_gitea.pub)" \
+			-auto-approve; \
+	fi
+
+# Destroy VM but keep environment
+destroy:
+	@echo "=== Destroying VM ==="
+	@terraform -chdir=terraform destroy -var "ssh_public_key=$$(cat ~/.ssh/id_rsa_gitea.pub)" -auto-approve
+
+# Configure VM with Ansible
+configure:
+	@echo "=== Configuring VM with Ansible ==="
+	@ansible-galaxy collection install -r ansible/requirements.yml
+	@ansible-playbook -i ansible/inventory/terraform.yml ansible/site.yml
+
+# Full test - deploy and configure
+test: all configure
+	@echo "=== Deployment and configuration complete ==="

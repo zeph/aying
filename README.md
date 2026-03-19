@@ -36,7 +36,37 @@ You can implement this in different ways depending on your lab. One straightforw
 
 ## How to run
 
-### 1) Terraform: provision the VM
+### Quick start (using Makefile)
+```bash
+# Full deployment from clean state
+make
+
+# Or step by step:
+make cache      # Download and cache Ubuntu cloud image (optional, speeds up subsequent runs)
+make clean      # Clean up any existing resources
+make setup      # Set up libvirt environment
+make apply      # Deploy VM with Terraform
+make configure  # Configure VM with Ansible
+
+# Full test (deploy + configure)
+make test
+
+# Show all available targets
+make help
+```
+
+### Manual steps (if not using Makefile)
+
+#### 1) Set up environment
+Ensure the libvirt default network is running and create the test bridge:
+```bash
+sudo virsh net-start default
+sudo virsh net-autostart default
+sudo ip link add br-vlan150 type bridge
+sudo ip link set br-vlan150 up
+```
+
+#### 2) Terraform: provision the VM
 ```bash
 terraform -chdir=terraform init
 terraform -chdir=terraform apply -var "ssh_public_key=$(cat ~/.ssh/id_rsa_gitea.pub)"
@@ -47,7 +77,7 @@ Terraform prints outputs including:
 
 The external IP is obtained dynamically via `virsh domifaddr` when running Ansible (the inventory queries it automatically).
 
-### 2) Ansible: configure + harden
+#### 3) Ansible: configure + harden
 ```bash
 ansible-galaxy collection install -r ansible/requirements.yml
 ansible-playbook -i ansible/inventory/terraform.yml ansible/site.yml
