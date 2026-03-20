@@ -39,7 +39,7 @@ variable "ssh_public_key" {
 
 variable "ubuntu_image_url" {
   type        = string
-  default     = "https://cloud-images.ubuntu.com/jammy/current/jammy-server-cloudimg-amd64.img"
+  default     = "https://cloud-images.ubuntu.com/minimal/releases/jammy/release/ubuntu-22.04-minimal-cloudimg-amd64.img"
   description = "URL or local file path to Ubuntu cloud image"
 }
 

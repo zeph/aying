@@ -20,13 +20,13 @@
 
 .PHONY: all clean setup cache apply destroy configure test help
 
-UBUNTU_IMAGE_URL := https://cloud-images.ubuntu.com/jammy/current/jammy-server-cloudimg-amd64.img
+UBUNTU_IMAGE_URL := https://cloud-images.ubuntu.com/minimal/releases/jammy/release/ubuntu-22.04-minimal-cloudimg-amd64.img
 CACHE_DIR := /tmp/ubuntu-images
-CACHED_IMAGE := $(CACHE_DIR)/jammy-server-cloudimg-amd64.img
+CACHED_IMAGE := $(CACHE_DIR)/ubuntu-22.04-minimal-cloudimg-amd64.img
 SSH_KEY_PATH ?= ~/.ssh/id_rsa.pub
 
-# Default target - full deployment from clean state
-all: clean cache setup apply
+# Default target - full deployment
+all: cache setup apply
 
 # Show help
 help:
@@ -122,5 +122,20 @@ configure:
 	@ansible-playbook -i ansible/inventory/terraform.yml ansible/site.yml
 
 # Full test - deploy and configure
-test: all configure
+test: cache setup apply configure
 	@echo "=== Deployment and configuration complete ==="
+
+# View VM console (press Ctrl+] to exit)
+console:
+	@echo "Waiting for VM to be available..."
+	@for i in $$(seq 1 30); do \
+		if virsh -c qemu:///system dominfo stakingfacilities-ubuntu >/dev/null 2>&1; then \
+			echo "VM found, connecting to console (press Ctrl+] to exit)..."; \
+			virsh -c qemu:///system console stakingfacilities-ubuntu; \
+			exit 0; \
+		fi; \
+		echo "Attempt $$i/30: VM not found yet, waiting..."; \
+		sleep 2; \
+	done; \
+	echo "Error: VM not found after 60 seconds"; \
+	exit 1
