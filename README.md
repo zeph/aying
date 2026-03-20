@@ -3,17 +3,24 @@
 ## Overview
 This repository provisions an Ubuntu Server VM with Terraform (libvirt/KVM) and hardens/configures it with Ansible.
 
+**Note:** This implementation uses Terraform libvirt provider v0.7.6 (legacy version) instead of the latest v0.9.x due to a bug in v0.9.x where VMs start in paused state despite `running = true`. v0.7.6 is stable and works correctly.
+
 ### What gets created/configured
 - Terraform provisions an Ubuntu VM with:
   - 2 NICs
     - External: attached to libvirt `default` NAT network
     - Internal: attached to a host bridge expected to carry **VLAN 150** traffic
   - Static addressing on the internal NIC: `10.200.16.101/29`
+  - 10GB disk with automatic partition expansion
 - Ansible configures:
   - OpenSSH bound to the external IP only
   - Nginx bound to the external IP only
   - A simple TCP service on `9000/tcp` bound to the internal IP only
-  - Baseline hardening: UFW, fail2ban, unattended upgrades, SSH hardening
+  - Security hardening:
+    - **UFW firewall**: Default deny incoming, allow SSH/HTTP on external IP only, allow port 9000 only from 10.200.16.100
+    - **SSH hardening**: Password authentication disabled, root login disabled, key-based auth only
+    - **fail2ban**: Automatic IP banning after failed login attempts
+    - **Unattended upgrades**: Automatic security updates enabled
 
 ## Network assumptions (important)
 - The device `10.200.16.100/29` is on the internal L2 segment.
@@ -76,13 +83,12 @@ sudo ip link set br-vlan150 up
 #### 2) Terraform: provision the VM
 ```bash
 terraform -chdir=terraform init
-terraform -chdir=terraform apply -var "ssh_public_key=$(cat ~/.ssh/id_rsa_gitea.pub)"
+terraform -chdir=terraform apply -var "ssh_public_key=$(cat ~/.ssh/id_rsa.pub)"
 ```
 Terraform prints outputs including:
 - `vm_name` (used to query the VM)
 - `internal_ip`
-
-The external IP is obtained dynamically via `virsh domifaddr` when running Ansible (the inventory queries it automatically).
+- `external_ip` (dynamically assigned via DHCP)
 
 #### 3) Ansible: configure + harden
 ```bash
@@ -90,17 +96,17 @@ ansible-galaxy collection install -r ansible/requirements.yml
 ansible-playbook -i ansible/inventory/terraform.yml ansible/site.yml
 ```
 
-## Notes / intentions
-- NIC separation is enforced at multiple layers:
-  - Services bind to the external IP (SSH + Nginx)
-  - The `9000/tcp` service binds to the internal IP only
-  - UFW allows `9000/tcp` only from `10.200.16.100` to the internal IP
-- The internal VLAN constraint is modeled by attaching the VM’s internal NIC to a host bridge (`br-vlan150`) that must carry VLAN 150.
-
-## Bridging/VLAN note
-Terraform attaches the VM's internal interface to a libvirt network in `bridge` mode, pointing at `br-vlan150`. This repo assumes **you already configured** `br-vlan150` on the host to carry **VLAN 150** frames to/from the device network.
+## Design intentions
+- **Defense in depth**: Security is enforced at multiple layers:
+  - Network layer: Services bind to specific IPs (SSH/Nginx on external, port 9000 on internal)
+  - Firewall layer: UFW restricts access by IP and port
+  - Access layer: SSH hardened with key-only authentication, fail2ban active
+  - Maintenance layer: Automatic security updates via unattended-upgrades
+- **Network segmentation**: External and internal networks are completely isolated. The internal VLAN 150 requirement is satisfied by attaching the VM's internal NIC to a host bridge (`br-vlan150`) that carries VLAN 150 tagged traffic.
 
 ## Clean up
 ```bash
-terraform -chdir=terraform destroy
+make clean
+# or manually:
+terraform -chdir=terraform destroy -var "ssh_public_key=$(cat ~/.ssh/id_rsa.pub)"
 ```
