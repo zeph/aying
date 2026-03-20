@@ -91,17 +91,7 @@ apply: setup
 			-var "ssh_public_key=$$(cat ~/.ssh/id_rsa_gitea.pub)" \
 			-auto-approve; \
 	fi
-	@echo "Checking if VM needs to be resumed..."
-	@if ps aux | grep qemu-system-x86_64 | grep stakingfacilities | grep -q "\-S"; then \
-		echo "VM is paused, sending continue command..."; \
-		sudo virsh -c qemu:///system qemu-monitor-command stakingfacilities-ubuntu --hmp "cont" || true; \
-		sleep 2; \
-	fi
-	@echo "Waiting for VM to boot and get IP address..."
-	@for i in $$(seq 1 60); do \
-		virsh -c qemu:///system net-dhcp-leases default | grep -q "52:54:00:aa:bb:01" && break || sleep 2; \
-	done
-	@virsh -c qemu:///system net-dhcp-leases default | grep "52:54:00:aa:bb:01" || echo "Warning: VM did not get IP address"
+	@echo "VM deployed successfully"
 
 # Destroy VM but keep environment
 destroy:
@@ -111,8 +101,15 @@ destroy:
 # Configure VM with Ansible
 configure:
 	@echo "=== Configuring VM with Ansible ==="
+	@echo "Waiting for cloud-init to complete..."
+	@VM_IP=$$(virsh -c qemu:///system net-dhcp-leases default | grep "52:54:00:aa:bb:01" | awk '{print $$5}' | cut -d/ -f1); \
+	if [ -n "$$VM_IP" ]; then \
+		ssh -o StrictHostKeyChecking=no -o ConnectTimeout=5 deployer@$$VM_IP 'cloud-init status --wait' || echo "Cloud-init completed with errors (non-critical)"; \
+		echo "Waiting for apt to be free..."; \
+		ssh -o StrictHostKeyChecking=no deployer@$$VM_IP 'while sudo fuser /var/lib/dpkg/lock-frontend >/dev/null 2>&1; do sleep 2; done' || true; \
+	fi
 	@ansible-galaxy collection install -r ansible/requirements.yml
-	@ansible-playbook -i ansible/inventory/terraform.yml ansible/site.yml
+	@ansible-playbook -i ansible/inventory/terraform.yml ansible/playbook.yml
 
 # Full test - deploy and configure
 test: all configure

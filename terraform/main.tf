@@ -5,26 +5,15 @@ provider "libvirt" {
 resource "libvirt_pool" "pool" {
   name = "stakingfacilities"
   type = "dir"
-  target = {
-    path = "/opt/libvirt/images"
-  }
+  path = "/opt/libvirt/images"
 }
 
 resource "libvirt_volume" "ubuntu" {
-  name = "${var.vm_name}.qcow2"
-  pool = libvirt_pool.pool.name
-
-  target = {
-    format = {
-      type = "qcow2"
-    }
-  }
-
-  create = {
-    content = {
-      url = var.ubuntu_image_url
-    }
-  }
+  name   = "${var.vm_name}.qcow2"
+  pool   = libvirt_pool.pool.name
+  source = var.ubuntu_image_url
+  format = "qcow2"
+  size   = 10737418240  # 10GB in bytes
 }
 
 locals {
@@ -53,114 +42,46 @@ data "template_file" "network_config" {
 }
 
 resource "libvirt_cloudinit_disk" "cloudinit" {
-  name = "${var.vm_name}-cloudinit"
-  user_data = data.template_file.user_data.rendered
+  name           = "${var.vm_name}-cloudinit.iso"
+  pool           = libvirt_pool.pool.name
+  user_data      = data.template_file.user_data.rendered
+  network_config = data.template_file.network_config.rendered
   meta_data = yamlencode({
     instance-id    = var.vm_name
     local-hostname = var.vm_name
   })
-  network_config = data.template_file.network_config.rendered
-}
-
-resource "libvirt_volume" "cloudinit_vol" {
-  name = "${var.vm_name}-cloudinit.iso"
-  pool = libvirt_pool.pool.name
-  create = {
-    content = {
-      url = libvirt_cloudinit_disk.cloudinit.path
-    }
-  }
 }
 
 resource "libvirt_domain" "vm" {
-  name    = var.vm_name
-  memory  = 2048
-  vcpu    = 2
-  type    = "kvm"
-  running = true
+  name   = var.vm_name
+  memory = "2048"
+  vcpu   = 2
 
-  os = {
-    type      = "hvm"
-    type_arch = "x86_64"
-    boot_devices = [
-      {
-        dev = "hd"
-      }
-    ]
+  cloudinit = libvirt_cloudinit_disk.cloudinit.id
+
+  network_interface {
+    network_name   = var.external_network_name
+    mac            = local.external_mac
+    wait_for_lease = true
   }
 
-  devices = {
-    disks = [
-      {
-        source = {
-          volume = {
-            pool   = libvirt_pool.pool.name
-            volume = libvirt_volume.ubuntu.name
-          }
-        }
-        target = {
-          dev = "vda"
-          bus = "virtio"
-        }
-      },
-      {
-        source = {
-          volume = {
-            pool   = libvirt_pool.pool.name
-            volume = libvirt_volume.cloudinit_vol.name
-          }
-        }
-        target = {
-          dev = "vdb"
-          bus = "virtio"
-        }
-      }
-    ]
+  network_interface {
+    bridge = var.internal_bridge_name
+    mac    = local.internal_mac
+  }
 
-    interfaces = [
-      {
-        mac = {
-          address = local.external_mac
-        }
-        model = {
-          type = "virtio"
-        }
-        source = {
-          network = {
-            network = var.external_network_name
-          }
-        }
-      },
-      {
-        mac = {
-          address = local.internal_mac
-        }
-        model = {
-          type = "virtio"
-        }
-        source = {
-          bridge = {
-            bridge = var.internal_bridge_name
-          }
-        }
-      }
-    ]
+  disk {
+    volume_id = libvirt_volume.ubuntu.id
+  }
 
-    consoles = [
-      {
-        target = {
-          type = "serial"
-          port = 0
-        }
-      }
-    ]
+  console {
+    type        = "pty"
+    target_type = "serial"
+    target_port = "0"
+  }
 
-    graphics = [
-      {
-        spice = {
-          listen_type = "none"
-        }
-      }
-    ]
+  graphics {
+    type        = "spice"
+    listen_type = "none"
   }
 }
