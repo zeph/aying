@@ -42,3 +42,9 @@ variable "ubuntu_image_url" {
   default     = "https://cloud-images.ubuntu.com/jammy/current/jammy-server-cloudimg-amd64.img"
   description = "URL or local file path to Ubuntu cloud image"
 }
+
+variable "storage_pool_path" {
+  type        = string
+  default     = "/var/lib/libvirt/images"
+  description = "Path for libvirt storage pool"
+}

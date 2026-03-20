@@ -5,7 +5,7 @@
 #   - User in 'libvirt' group (run: sudo usermod -aG libvirt $USER && reboot)
 #   - Terraform installed
 #   - Ansible installed
-#   - SSH key at ~/.ssh/id_rsa_gitea.pub
+#   - SSH public key at ~/.ssh/id_rsa.pub (or set SSH_KEY_PATH variable)
 #
 # Usage:
 #   make          - Full deployment from clean state (clean + setup + apply)
@@ -23,6 +23,7 @@
 UBUNTU_IMAGE_URL := https://cloud-images.ubuntu.com/jammy/current/jammy-server-cloudimg-amd64.img
 CACHE_DIR := /tmp/ubuntu-images
 CACHED_IMAGE := $(CACHE_DIR)/jammy-server-cloudimg-amd64.img
+SSH_KEY_PATH ?= ~/.ssh/id_rsa.pub
 
 # Default target - full deployment from clean state
 all: clean cache setup apply
@@ -82,13 +83,13 @@ apply: setup
 	@if [ -f $(CACHED_IMAGE) ]; then \
 		echo "Using cached image: $(CACHED_IMAGE)"; \
 		terraform -chdir=terraform apply \
-			-var "ssh_public_key=$$(cat ~/.ssh/id_rsa_gitea.pub)" \
+			-var "ssh_public_key=$$(cat $(SSH_KEY_PATH))" \
 			-var "ubuntu_image_url=file://$(CACHED_IMAGE)" \
 			-auto-approve; \
 	else \
 		echo "No cached image found, downloading from URL"; \
 		terraform -chdir=terraform apply \
-			-var "ssh_public_key=$$(cat ~/.ssh/id_rsa_gitea.pub)" \
+			-var "ssh_public_key=$$(cat $(SSH_KEY_PATH))" \
 			-auto-approve; \
 	fi
 	@echo "VM deployed successfully"
@@ -96,7 +97,7 @@ apply: setup
 # Destroy VM but keep environment
 destroy:
 	@echo "=== Destroying VM ==="
-	@terraform -chdir=terraform destroy -var "ssh_public_key=$$(cat ~/.ssh/id_rsa_gitea.pub)" -auto-approve
+	@terraform -chdir=terraform destroy -var "ssh_public_key=$$(cat $(SSH_KEY_PATH))" -auto-approve
 
 # Configure VM with Ansible
 configure:

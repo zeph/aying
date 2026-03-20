@@ -5,7 +5,7 @@ provider "libvirt" {
 resource "libvirt_pool" "pool" {
   name = "stakingfacilities"
   type = "dir"
-  path = "/opt/libvirt/images"
+  path = var.storage_pool_path
 }
 
 resource "libvirt_volume" "ubuntu_base" {

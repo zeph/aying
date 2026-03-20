@@ -41,11 +41,17 @@ You can implement this in different ways depending on your lab. One straightforw
 - User in `libvirt` group (run: `sudo usermod -aG libvirt $USER` and reboot)
 - A working libvirt `default` network (NAT) OR adjust `terraform/variables.tf`
 - A host bridge named `br-vlan150` that carries VLAN 150
+- SSH public key at `~/.ssh/id_rsa.pub` (or set `SSH_KEY_PATH` environment variable)
 
 **Note:** If you encounter permission errors with disk images, you may need to disable the security driver:
 ```bash
 echo 'security_driver = "none"' | sudo tee -a /etc/libvirt/qemu.conf
 sudo systemctl restart libvirtd
+```
+
+**Storage location:** By default, VM images are stored in `/var/lib/libvirt/images`. To use a different location (e.g., `/opt/libvirt/images` if you have more space there), create `terraform/terraform.tfvars`:
+```hcl
+storage_pool_path = "/opt/libvirt/images"
 ```
 
 ## How to run
