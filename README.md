@@ -58,18 +58,20 @@ storage_pool_path = "/opt/libvirt/images"
 
 ### Quick start (using Makefile)
 ```bash
-# Full deployment from clean state
-make
+# Full deployment and configuration
+make test
 
 # Or step by step:
 make cache      # Download and cache Ubuntu cloud image (optional, speeds up subsequent runs)
-make clean      # Clean up any existing resources
 make setup      # Set up libvirt environment
 make apply      # Deploy VM with Terraform
 make configure  # Configure VM with Ansible
 
-# Full test (deploy + configure)
-make test
+# Clean up existing VM before redeploying
+make clean
+
+# View VM console during boot
+make console
 
 # Show all available targets
 make help
