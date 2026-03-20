@@ -102,10 +102,19 @@ destroy:
 # Configure VM with Ansible
 configure:
 	@echo "=== Configuring VM with Ansible ==="
-	@echo "Waiting for cloud-init to complete..."
 	@VM_IP=$$(virsh -c qemu:///system net-dhcp-leases default | grep "52:54:00:aa:bb:01" | awk '{print $$5}' | cut -d/ -f1); \
 	if [ -n "$$VM_IP" ]; then \
-		ssh -o StrictHostKeyChecking=no -o ConnectTimeout=5 deployer@$$VM_IP 'cloud-init status --wait' || echo "Cloud-init completed with errors (non-critical)"; \
+		echo "Waiting for SSH to be ready on $$VM_IP..."; \
+		for i in $$(seq 1 60); do \
+			if ssh -o StrictHostKeyChecking=no -o ConnectTimeout=2 deployer@$$VM_IP echo "SSH ready" 2>/dev/null; then \
+				echo "SSH is ready"; \
+				break; \
+			fi; \
+			echo "Attempt $$i/60: SSH not ready yet, waiting..."; \
+			sleep 3; \
+		done; \
+		echo "Waiting for cloud-init to complete..."; \
+		ssh -o StrictHostKeyChecking=no deployer@$$VM_IP 'cloud-init status --wait' || echo "Cloud-init completed with errors (non-critical)"; \
 		echo "Waiting for apt to be free..."; \
 		ssh -o StrictHostKeyChecking=no deployer@$$VM_IP 'while sudo fuser /var/lib/dpkg/lock-frontend >/dev/null 2>&1; do sleep 2; done' || true; \
 	fi

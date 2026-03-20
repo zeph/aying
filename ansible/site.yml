@@ -94,40 +94,28 @@
         daemon_reload: true
 
     - name: UFW default deny incoming
-      community.general.ufw:
-        direction: incoming
-        policy: deny
+      ansible.builtin.command: ufw default deny incoming
+      changed_when: false
 
     - name: UFW default allow outgoing
-      community.general.ufw:
-        direction: outgoing
-        policy: allow
+      ansible.builtin.command: ufw default allow outgoing
+      changed_when: false
 
     - name: Allow SSH on external IP
-      community.general.ufw:
-        rule: allow
-        port: '22'
-        proto: tcp
-        to_ip: "{{ vm_external_ip }}"
+      ansible.builtin.command: ufw allow in on eth0 to {{ vm_external_ip }} port 22 proto tcp
+      changed_when: false
 
     - name: Allow HTTP on external IP
-      community.general.ufw:
-        rule: allow
-        port: '80'
-        proto: tcp
-        to_ip: "{{ vm_external_ip }}"
+      ansible.builtin.command: ufw allow in on eth0 to {{ vm_external_ip }} port 80 proto tcp
+      changed_when: false
 
     - name: Allow internal 9000 only from device
-      community.general.ufw:
-        rule: allow
-        proto: tcp
-        from_ip: "{{ device_ip }}"
-        to_ip: "{{ vm_internal_ip }}"
-        port: '9000'
+      ansible.builtin.command: ufw allow in on eth1 from {{ device_ip }} to {{ vm_internal_ip }} port 9000 proto tcp
+      changed_when: false
 
     - name: Enable UFW
-      community.general.ufw:
-        state: enabled
+      ansible.builtin.command: ufw --force enable
+      changed_when: false
 
     - name: Ensure unattended-upgrades enabled
       ansible.builtin.service:
