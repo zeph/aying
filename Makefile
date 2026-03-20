@@ -109,7 +109,7 @@ configure:
 		ssh -o StrictHostKeyChecking=no deployer@$$VM_IP 'while sudo fuser /var/lib/dpkg/lock-frontend >/dev/null 2>&1; do sleep 2; done' || true; \
 	fi
 	@ansible-galaxy collection install -r ansible/requirements.yml
-	@ansible-playbook -i ansible/inventory/terraform.yml ansible/playbook.yml
+	@ansible-playbook -i ansible/inventory/terraform.yml ansible/site.yml
 
 # Full test - deploy and configure
 test: all configure

@@ -8,12 +8,18 @@ resource "libvirt_pool" "pool" {
   path = "/opt/libvirt/images"
 }
 
-resource "libvirt_volume" "ubuntu" {
-  name   = "${var.vm_name}.qcow2"
+resource "libvirt_volume" "ubuntu_base" {
+  name   = "ubuntu-base.qcow2"
   pool   = libvirt_pool.pool.name
   source = var.ubuntu_image_url
   format = "qcow2"
-  size   = 10737418240  # 10GB in bytes
+}
+
+resource "libvirt_volume" "ubuntu" {
+  name           = "${var.vm_name}.qcow2"
+  pool           = libvirt_pool.pool.name
+  base_volume_id = libvirt_volume.ubuntu_base.id
+  size           = 10737418240  # 10GB
 }
 
 locals {

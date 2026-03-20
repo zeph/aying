@@ -9,6 +9,12 @@ users:
 ssh_pwauth: false
 disable_root: true
 
+# Grow root partition to use all available disk space
+growpart:
+  mode: auto
+  devices: ['/']
+  ignore_growroot_disabled: false
+
 # Disable snap refresh to speed up boot
 snap:
   commands:
